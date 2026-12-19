@@ -23,7 +23,7 @@ let user=null,role=null,signing=false,first=true;
 const staff=()=>["admin","author"].includes(role);
 const card=(id,a)=>`<a class="card" href="article.html?id=${id}">${img(a.imageUrl,600)?`<img loading="lazy" src="${img(a.imageUrl,600)}" alt="">`:""}<div><span class="tag${a.breaking?" red":""}">${a.breaking?"Breaking":esc(TL[a.type]||a.category)}</span><h3>${esc(a.title)}</h3><p>${esc(a.summary)}</p><small>${esc(a.authorName)} · ${fd(a.createdAt)}</small></div></a>`;
 function shell(){
-$("#top").innerHTML=`<div class="bar"><a class="logo" href="index.html">Katsina Monitor</a><div class="acct">${user?`${staff()?'<a href="admin.html">Write</a>':""}<span>${esc(user.displayName||user.email)}</span><a href="#" id="lo">Log out</a>`:'<a href="auth.html">Log in / Sign up</a>'}</div></div><nav>${CATS.map(c=>`<a href="index.html?c=${encodeURIComponent(c)}">${esc(c)}</a>`).join("")}</nav>`;
+$("#top").innerHTML=`<div class="bar"><a class="logo" href="index.html"><img src="katsina-monitor.png" alt="Katsina Monitor"></a><div class="acct">${user?`${staff()?'<a href="admin.html">Write</a>':""}<span>${esc(user.displayName||user.email)}</span><a href="#" id="lo">Log out</a>`:'<a href="auth.html">Log in / Sign up</a>'}</div></div><nav>${CATS.map(c=>`<a href="index.html?c=${encodeURIComponent(c)}">${esc(c)}</a>`).join("")}</nav>`;
 $("#bot").innerHTML=`<div class="wrap"><p>${Object.keys(PG).map(k=>`<a href="page.html?p=${k}">${PG[k][0]}</a>`).join(" · ")}</p><p>© ${new Date().getFullYear()} Katsina Monitor</p></div>`;
 if($("#lo"))$("#lo").onclick=async e=>{e.preventDefault();await signOut(auth);location.href="index.html"}}
 const pages={

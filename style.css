@@ -23,3 +23,4 @@ input,textarea,select{width:100%;padding:10px;font:inherit;border:1px solid var(
 .cm{border-bottom:1px solid var(--l);padding:8px 0}.cm p{margin:4px 0}
 .li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--l)}
 footer{background:var(--g);color:#fff;text-align:center}footer a{color:#fff}
+.logo{background:#fff;padding:4px 12px;border-radius:6px;display:block}.logo img{height:38px;width:auto;display:block}
