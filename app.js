@@ -1,6 +1,6 @@
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,sendPasswordResetEmail}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import{getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,updateDoc,deleteDoc,query,where,orderBy,limit,serverTimestamp,getCountFromServer}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import{getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,updateDoc,deleteDoc,query,where,orderBy,limit,serverTimestamp,getCountFromServer,startAfter}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyCJEFSeSaOu-ZU3mElDBJsL2JvoLE9mpRI",authDomain:"katsina-monitor.firebaseapp.com",projectId:"katsina-monitor",storageBucket:"katsina-monitor.firebasestorage.app",messagingSenderId:"797978564569",appId:"1:797978564569:web:39c8aa6921f58913dbebc8"});
 const auth=getAuth(app),db=getFirestore(app);
 const $=s=>document.querySelector(s),P=new URLSearchParams(location.search),main=$("#main");
@@ -9,7 +9,7 @@ const CATS=["Katsina","Northern Nigeria","Nigeria","World","Politics","Security"
 const TL={opinion:"Opinion","fact-check":"Fact-Check",feature:"Feature"};
 const img=(u,w=800)=>u&&u.startsWith("https://res.cloudinary.com/")?u.replace("/upload/",`/upload/f_auto,q_auto,w_${w}/`):"";
 const yt=u=>(String(u||"").match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/)||[])[1];
-const fd=t=>t?.toDate?t.toDate().toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric"}):"";
+const fd=t=>{const d=t?.toDate?t.toDate():t?.seconds?new Date(t.seconds*1000):null;return d?d.toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric"}):""};
 const say=(t,ok)=>{const m=$("#m");if(m){m.textContent=t;m.className=ok?"ok":"err"}};
 const up=async f=>{const d=new FormData();d.append("file",f);d.append("upload_preset","katsina-monitor");const r=await fetch("https://api.cloudinary.com/v1_1/tzkzkyvi/image/upload",{method:"POST",body:d});const j=await r.json();if(!j.secure_url)throw new Error(j.error?.message||"Photo upload failed");return j.secure_url};
 const form=()=>`<form id="cf" class="stack"><input id="cn" placeholder="Your name" required maxlength="100"><input id="ce" type="email" placeholder="Your email" required maxlength="150"><textarea id="cm" placeholder="Your message" required maxlength="2000" rows="6"></textarea><button>Send</button><p id="m"></p></form>`;
@@ -23,14 +23,27 @@ let user=null,role=null,signing=false,first=true;
 const staff=()=>["admin","author"].includes(role);
 const card=(id,a)=>`<a class="card" href="article.html?id=${id}">${img(a.imageUrl,600)?`<img loading="lazy" src="${img(a.imageUrl,600)}" alt="">`:""}<div><span class="tag${a.breaking?" red":""}">${a.breaking?"Breaking":esc(TL[a.type]||a.category)}</span><h3>${esc(a.title)}</h3><p>${esc(a.summary)}</p><small>${esc(a.authorName)} · ${fd(a.createdAt)}</small></div></a>`;
 function shell(){
-$("#top").innerHTML=`<div class="bar"><a class="logo" href="index.html"><img src="katsina-monitor.png" alt="Katsina Monitor"></a><div class="acct">${user?`${staff()?'<a href="admin.html">Write</a>':""}<span>${esc(user.displayName||user.email)}</span><a href="#" id="lo">Log out</a>`:'<a href="auth.html">Log in / Sign up</a>'}</div></div><nav>${CATS.map(c=>`<a href="index.html?c=${encodeURIComponent(c)}">${esc(c)}</a>`).join("")}</nav>`;
+$("#top").innerHTML=`<div class="bar"><a class="logo" href="index.html"><img src="katsina-monitor.png" alt="Katsina Monitor"></a><form class="sf" action="index.html"><input name="q" placeholder="Search news" aria-label="Search news" required maxlength="80"></form><div class="acct">${user?`${staff()?'<a href="admin.html">Write</a>':""}<span>${esc(user.displayName||user.email)}</span><a href="#" id="lo">Log out</a>`:'<a href="auth.html">Log in / Sign up</a>'}</div></div><nav>${CATS.map(c=>`<a href="index.html?c=${encodeURIComponent(c)}">${esc(c)}</a>`).join("")}</nav>`;
 $("#bot").innerHTML=`<div class="wrap"><p>${Object.keys(PG).map(k=>`<a href="page.html?p=${k}">${PG[k][0]}</a>`).join(" · ")}</p><p>© ${new Date().getFullYear()} Katsina Monitor</p></div>`;
 if($("#lo"))$("#lo").onclick=async e=>{e.preventDefault();await signOut(auth);location.href="index.html"}}
+async function search(q){main.innerHTML=`<h1>Search: ${esc(q)}</h1><div class="grid" id="g"><p>Searching...</p></div>`;
+let all=null;try{all=JSON.parse(sessionStorage.kmIdx||"null");if(all&&Date.now()-all.t>3e5)all=null}catch(e){}
+if(!all){try{const s=await getDocs(query(collection(db,"articles"),where("status","==","published"),orderBy("createdAt","desc"),limit(150)));
+all={t:Date.now(),a:s.docs.map(d=>{const a=d.data();return{id:d.id,title:a.title,summary:a.summary,category:a.category,type:a.type,breaking:a.breaking,imageUrl:a.imageUrl,authorName:a.authorName,createdAt:{seconds:a.createdAt?.seconds}}})};
+try{sessionStorage.kmIdx=JSON.stringify(all)}catch(e){}}catch(e){console.error(e);$("#g").innerHTML="<p>Search is unavailable. Please try again.</p>";return}}
+const w=q.toLowerCase().split(/\s+/).filter(Boolean);
+const r=all.a.filter(a=>{const h=(a.title+" "+a.summary+" "+a.category).toLowerCase();return w.every(x=>h.includes(x))});
+$("#g").innerHTML=r.length?r.map(a=>card(a.id,a)).join(""):"<p>No articles found. Try different words.</p>"}
 const pages={
-async home(){const c=CATS.includes(P.get("c"))?P.get("c"):null,A=collection(db,"articles");
-const q=c?query(A,where("status","==","published"),where("category","==",c),orderBy("createdAt","desc"),limit(20)):query(A,where("status","==","published"),orderBy("createdAt","desc"),limit(20));
-let s;try{s=await getDocs(q)}catch(e){console.error(e)}
-main.innerHTML=`<h1>${esc(c||"Latest News")}</h1>`+(!s?"<p>Could not load articles. Please refresh.</p>":s.empty?"<p>No articles yet.</p>":`<div class="grid">${s.docs.map(d=>card(d.id,d.data())).join("")}</div>`)},
+async home(){const q0=(P.get("q")||"").trim();if(q0){document.title="Search: "+q0+" | Katsina Monitor";return search(q0)}
+const c=CATS.includes(P.get("c"))?P.get("c"):null,A=collection(db,"articles"),N=12;
+const base=[where("status","==","published"),...(c?[where("category","==",c)]:[]),orderBy("createdAt","desc")];
+main.innerHTML=`<h1>${esc(c||"Latest News")}</h1><div class="grid" id="g"></div><p style="text-align:center"><button id="lm" hidden>Load more</button></p>`;
+let last=null,any=false;
+const more=async()=>{const b=$("#lm");b.disabled=true;let s;try{s=await getDocs(query(A,...base,...(last?[startAfter(last)]:[]),limit(N)))}catch(e){console.error(e);$("#g").insertAdjacentHTML("beforeend","<p>Could not load articles. Please refresh.</p>");return}
+if(s.size)any=true;$("#g").insertAdjacentHTML("beforeend",s.docs.map(d=>card(d.id,d.data())).join(""));last=s.docs.at(-1)||last;
+if(!any)$("#g").innerHTML="<p>No articles yet.</p>";b.hidden=s.size<N;b.disabled=false};
+$("#lm").onclick=more;await more()},
 async article(){const id=P.get("id");let r;try{r=await getDoc(doc(db,"articles",id))}catch(e){}
 if(!r?.exists()){main.innerHTML="<p>Article not found.</p>";return}
 const a=r.data(),v=yt(a.videoUrl),im=img(a.imageUrl,1200);document.title=a.title+" | Katsina Monitor";
