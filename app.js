@@ -25,6 +25,7 @@ const ICON={Facebook:sv('<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4
 let user=null,role=null,signing=false,first=true;
 const staff=()=>["admin","author"].includes(role);
 const card=(id,a)=>`<a class="card" href="article.html?id=${id}">${img(a.imageUrl,600)?`<img loading="lazy" src="${img(a.imageUrl,600)}" alt="">`:""}<div><span class="tag${a.breaking?" red":""}">${a.breaking?"Breaking":esc(TL[a.type]||a.category)}</span><h3>${esc(a.title)}</h3><p>${esc(a.summary)}</p><small>${esc(a.authorName)} · ${fd(a.createdAt)}</small></div></a>`;
+const lead=(id,a)=>`<a class="card lead" href="article.html?id=${id}">${img(a.imageUrl,1000)?`<img src="${img(a.imageUrl,1000)}" alt="">`:""}<div><span class="tag${a.breaking?" red":""}">${a.breaking?"Breaking":esc(TL[a.type]||a.category)}</span><h2>${esc(a.title)}</h2><p>${esc(a.summary)}</p><small>${esc(a.authorName)} · ${fd(a.createdAt)}</small></div></a>`;
 function shell(){
 $("#top").innerHTML=`<div class="bar"><a class="logo" href="index.html"><img src="katsina-monitor.png" alt="Katsina Monitor"></a><form class="sf" action="index.html"><input name="q" placeholder="Search news" aria-label="Search news" required maxlength="80"></form><div class="acct">${user?`${staff()?'<a href="admin.html">Write</a>':""}<span>${esc(user.displayName||user.email)}</span><a href="#" id="lo">Log out</a>`:'<a href="auth.html">Log in / Sign up</a>'}</div></div><nav>${CATS.map(c=>`<a href="index.html?c=${encodeURIComponent(c)}">${esc(c)}</a>`).join("")}</nav>`;
 $("#bot").innerHTML=`<div class="wrap"><p class="soc">${SOC.filter(x=>x[1]).map(x=>`<a href="${x[1]}" target="_blank" rel="noopener" aria-label="${x[0]}" title="${x[0]}">${ICON[x[0]]}</a>`).join("")}</p><p>${Object.keys(PG).map(k=>`<a href="page.html?p=${k}">${PG[k][0]}</a>`).join(" · ")}</p><p>© ${new Date().getFullYear()} Katsina Monitor</p></div>`;
@@ -44,7 +45,8 @@ const base=[where("status","==","published"),...(c?[where("category","==",c)]:[]
 main.innerHTML=`<h1>${esc(c||"Latest News")}</h1><div class="grid" id="g"></div><p style="text-align:center"><button id="lm" hidden>Load more</button></p>`;
 let last=null,any=false;
 const more=async()=>{const b=$("#lm");b.disabled=true;let s;try{s=await getDocs(query(A,...base,...(last?[startAfter(last)]:[]),limit(N)))}catch(e){console.error(e);$("#g").insertAdjacentHTML("beforeend","<p>Could not load articles. Please refresh.</p>");return}
-if(s.size)any=true;$("#g").insertAdjacentHTML("beforeend",s.docs.map(d=>card(d.id,d.data())).join(""));last=s.docs.at(-1)||last;
+if(s.size)any=true;if(!c&&!last){const bk=s.docs.find(d=>d.data().breaking&&Date.now()-(d.data().createdAt?.toMillis?.()||0)<1728e5);if(bk)main.insertAdjacentHTML("afterbegin",`<a class="brk" href="article.html?id=${bk.id}"><b>BREAKING</b> ${esc(bk.data().title)}</a>`)}
+$("#g").insertAdjacentHTML("beforeend",s.docs.map((d,i)=>!c&&!last&&i===0?lead(d.id,d.data()):card(d.id,d.data())).join(""));last=s.docs.at(-1)||last;
 if(!any)$("#g").innerHTML="<p>No articles yet.</p>";b.hidden=s.size<N;b.disabled=false};
 $("#lm").onclick=more;await more()},
 async article(){const id=P.get("id");let r;try{r=await getDoc(doc(db,"articles",id))}catch(e){}
